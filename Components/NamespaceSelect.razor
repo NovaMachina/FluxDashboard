@@ -1,0 +1,32 @@
+﻿@using FluxDashboard.Services
+@using k8s
+@inject StateService AppState
+@inject IKubernetes K8sClient
+@rendermode InteractiveServer
+
+<FluentStack Orientation="Microsoft.FluentUI.AspNetCore.Components.Orientation.Horizontal"
+    HorizontalAlign="Microsoft.FluentUI.AspNetCore.Components.HorizontalAlignment.Start" Gap="10"
+    VerticalAlignment="Microsoft.FluentUI.AspNetCore.Components.VerticalAlignment.Center">
+    <span>Current Namespace:</span>
+    <FluentSelect TOption="string" Items="@AppState.Namespaces" Multiple="false" Style="min-width: 200px;"
+        ValueChanged="@((string ns) => OnChange(ns))" />
+</FluentStack>
+
+@code {
+    protected override Task OnInitializedAsync()
+    {
+        return GetNamespaces();
+    }
+
+    private void OnChange(string ns)
+    {
+        AppState.CurrentNamespace = ns;
+    }
+
+    private async Task GetNamespaces()
+    {
+        var ns = await K8sClient.CoreV1.ListNamespaceAsync();
+        AppState.Namespaces = ns.Items.Select(n => n.Metadata.Name).ToList();
+        AppState.CurrentNamespace = AppState.Namespaces.First();
+    }
+}

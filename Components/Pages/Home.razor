@@ -1,0 +1,75 @@
+﻿@page "/"
+@using FluxDashboard.Services
+@using k8s
+@using k8s.Models
+@implements IDisposable
+@inject StateService AppState
+@inject IKubernetes K8sClient
+@rendermode InteractiveServer
+
+<PageTitle>Overview</PageTitle>
+
+<h3>Deployments</h3>
+@foreach (var deployment in Deployments.Keys)
+{
+    <h4>@deployment.Metadata.Name</h4>
+    @foreach (var pod in Deployments[deployment])
+    {
+        <div>@pod.Metadata.Name</div>
+    }
+}
+
+<h3>DaemonSets</h3>
+@foreach (var daemonSet in DaemonSets.Keys)
+{
+    <h4>@daemonSet.Metadata.Name</h4>
+    @foreach (var pod in DaemonSets[daemonSet])
+    {
+        <div>@pod.Metadata.Name</div>
+    }
+}
+
+@code {
+    private Dictionary<V1Deployment, IList<V1Pod>> Deployments = new Dictionary<V1Deployment, IList<V1Pod>>();
+    private Dictionary<V1DaemonSet, IList<V1Pod>> DaemonSets = new Dictionary<V1DaemonSet, IList<V1Pod>>();
+
+    protected override async Task OnInitializedAsync()
+    {
+        AppState.OnChange += OnStateChange;
+        await LoadResources();
+    }
+
+    private async Task LoadResources()
+    {
+        Deployments.Clear();
+        DaemonSets.Clear();
+        var deployments = (await K8sClient.AppsV1.ListNamespacedDeploymentAsync(AppState.CurrentNamespace)).Items;
+        var daemonsets = (await K8sClient.AppsV1.ListNamespacedDaemonSetAsync(AppState.CurrentNamespace)).Items;
+
+        foreach (var deployment in deployments)
+        {
+            var labels = deployment.Spec.Selector.MatchLabels;
+            var labelSelector = string.Join(",", labels.Select(l => $"{l.Key}={l.Value}"));
+            Deployments.Add(deployment, (await K8sClient.CoreV1.ListNamespacedPodAsync(AppState.CurrentNamespace, labelSelector: labelSelector)).Items);
+        }
+
+        foreach (var daemonSet in daemonsets)
+        {
+            var labels = daemonSet.Spec.Selector.MatchLabels;
+            var labelSelector = string.Join(",", labels.Select(l => $"{l.Key}={l.Value}"));
+            DaemonSets.Add(daemonSet, (await K8sClient.CoreV1.ListNamespacedPodAsync(AppState.CurrentNamespace, labelSelector: labelSelector)).Items);
+        }
+        
+    }
+
+    private async void OnStateChange()
+    {
+        await LoadResources();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        AppState.OnChange -= OnStateChange;
+    }
+}

@@ -1,0 +1,18 @@
+﻿@inherits LayoutComponentBase
+
+<FluentLayout>
+    <FluentHeader>
+        Kubernetes Flux Dashboard
+    </FluentHeader>
+    <FluentGrid>
+        <FluentGridItem xs="12" sm="12" md="2" Style="max-width: 250px;">
+            <NavMenu />
+        </FluentGridItem>
+        <FluentGridItem xs="12" sm="12" md="10">
+            <FluentStack Orientation="Microsoft.FluentUI.AspNetCore.Components.Orientation.Vertical">
+                <NamespaceSelect />
+                @Body
+            </FluentStack>
+        </FluentGridItem>
+    </FluentGrid>
+</FluentLayout>
